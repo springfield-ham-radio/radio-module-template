@@ -41,6 +41,27 @@ HamBench shows that row as **Community, by &lt;publisher&gt;**. `<publisher>` is
 
 The sync job does not discover new repositories. Someone has to merge the catalog pull request first. After that, updates follow the release asset named `radio-module-<id.model>-<config.version>.zip`.
 
+## Publish a beta
+
+Beta drivers are listed in [`catalog-beta.json`](https://github.com/springfield-ham-radio/radio-module-catalog/blob/main/catalog-beta.json) on [radio-module-catalog](https://github.com/springfield-ham-radio/radio-module-catalog), not in `catalog.json` ([ADR 0015](https://github.com/springfield-ham-radio/ham-radio-docs/blob/main/docs/developer/adr/0015-beta-channel-in-module-catalog.md)). HamBench loads that file only when the user turns on **Show beta drivers** or already has a beta installed.
+
+The config `version` in git stays strict `major.minor.patch`. You do not bump it for the first beta (for example keep `1.0.0`). The packed zip and prerelease use `major.minor.patch-beta.<n>`. Beta numbering starts at **1** (`1.0.0-beta.1`, not `-beta.0`).
+
+```bash
+yarn pack:beta <id.model> <n>
+gh release create beta-<id.model>-<version> --prerelease dist-release/radio-module-<id.model>-<version>.zip
+```
+
+Use the full beta version in both commands. For `quansheng-uvk5` at `1.0.0-beta.1`, the tag is `beta-quansheng-uvk5-1.0.0-beta.1` and the asset is `radio-module-quansheng-uvk5-1.0.0-beta.1.zip`. The GitHub release must be marked **prerelease**. The tag is not `v*`, so semantic-release ignores it.
+
+**First listing** for a radio id needs a reviewed pull request that adds one entry to `catalog-beta.json`. See [List a beta driver](https://github.com/springfield-ham-radio/radio-module-catalog/blob/main/CONTRIBUTING.md#list-a-beta-driver) in the catalog repo. After that entry is merged, the hourly sync moves it to the newest matching prerelease asset.
+
+**Later betas** use the same `yarn pack:beta` and `gh release create` steps with a higher `<n>`. You do not open another catalog pull request for routine updates.
+
+**Graduation** is a normal GitHub release at the same `major.minor.patch` (no version bump in git). When stable `catalog.json` lists a newer version than the beta entry, the sync removes the beta row.
+
+A read-only driver sets `capabilities.memoryWrite` to `false` and may omit `writeMemory`. A firmware-specific driver uses `id.firmware` and the firmware gate in the config. The beta channel only means the build is less tested; it does not imply read-only or a particular firmware.
+
 ## Developer Certificate of Origin, version 1.1
 
 ```text
