@@ -7,7 +7,6 @@
     "Point settingsSchema and memoryMap $refs at this radio's files.",
     "Set minApiVersion to 18.0.1 unless the protocol needs a newer @springfield/ham-radio-api (onError cleanup needs 18.3.0).",
     "Set bands only for amateur bands this model transmits on. Omit bands when coverage is unknown.",
-    "Set capabilities.memoryWrite to false for a read-only driver. Use id.firmware rules when the driver targets specific stock firmware.",
     "Set metadata.author, metadata.license (MIT or Apache-2.0), metadata.homepage, and metadata.repository.",
     "Delete this todo array before you publish. HamBench ignores unknown fields, but a published driver should not ship placeholders."
   ],
@@ -16,7 +15,7 @@
     "name": "TODO Example Radio",
     "manufacturer": "TODO"
   },
-  "version": "1.0.1",
+  "version": "1.0.0",
   "minApiVersion": "18.0.1",
   "description": "TODO: replace this placeholder with the radio this module programs. One file is one radio. Two marketing names that share this file are one catalog entry.",
   "capabilities": {
