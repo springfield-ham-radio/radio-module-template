@@ -1,0 +1,168 @@
+{
+  "$schema": "https://springfield-ham-radio.com/schemas/radio-config-v1.json",
+  "id": {
+    "model": "example-framed-radio",
+    "name": "Example Framed Radio",
+    "manufacturer": "Example",
+    "family": "example-framed"
+  },
+  "version": "1.0.0",
+  "minApiVersion": "18.8.0",
+  "description": "ADR 0014 example driver with framed payloads, session token, firmware gate, extract, retry, and protect ranges. Not a shipping radio; for schema and codec golden vectors.",
+  "capabilities": {
+    "memoryRead": true,
+    "memoryWrite": true,
+    "channelProgramming": true,
+    "settingsProgramming": true
+  },
+  "metadata": {
+    "author": "springfield-ham-radio",
+    "license": "MIT",
+    "homepage": "https://github.com/springfield-ham-radio/radio-module-template",
+    "repository": "https://github.com/springfield-ham-radio/radio-module-template"
+  },
+  "settingsSchema": {
+    "model": "example-framed-radio",
+    "settingsSchema": {
+      "$ref": "../src/shared/schemas/settings-schema.json"
+    },
+    "channelSchema": {
+      "$ref": "../src/shared/schemas/channel-schema.json"
+    }
+  },
+  "memoryMap": {
+    "$ref": "../src/shared/memory-maps/example-radio.json"
+  },
+  "codec": {
+    "type": "memoryMap"
+  },
+  "serialConfig": {
+    "baudRate": 38400,
+    "dataBits": 8,
+    "stopBits": 1,
+    "parity": "none"
+  },
+  "framing": {
+    "layout": [
+      { "id": "header", "type": "const", "bytes": ["0xAB", "0xCD"] },
+      { "id": "len", "type": "length", "size": 2, "endianness": "little", "counts": ["payload"] },
+      { "id": "payload", "type": "payload" },
+      { "id": "crc", "type": "checksum", "algorithm": "crc16-xmodem", "endianness": "little", "covers": ["payload"] },
+      { "id": "footer", "type": "const", "bytes": ["0xDC", "0xBA"] }
+    ],
+    "transforms": [
+      {
+        "type": "xor",
+        "covers": ["payload", "crc"],
+        "key": [
+          "0x16",
+          "0x6C",
+          "0x14",
+          "0xE6",
+          "0x2E",
+          "0x91",
+          "0x0D",
+          "0x40",
+          "0x21",
+          "0x35",
+          "0xD5",
+          "0x40",
+          "0x13",
+          "0x03",
+          "0xE9",
+          "0x80"
+        ]
+      }
+    ],
+    "decode": { "verifyChecksum": true, "resync": "header", "maxFrameBytes": 256 }
+  },
+  "session": {
+    "token": { "length": 4, "value": "random" },
+    "idleTimeoutMs": 6000
+  },
+  "firmware": {
+    "variable": "firmwareVersion",
+    "label": "Example stock firmware 2.01.x",
+    "match": { "prefix": "k5_2.01." },
+    "onMismatch": { "write": "refuse", "read": "warn" },
+    "message": "This driver is for stock firmware 2.01.x. The radio reports {value}."
+  },
+  "memoryConfig": {
+    "chunkSize": 16,
+    "addressSize": 2,
+    "addressEndianness": "little",
+    "segments": {
+      "settings": {
+        "startAddress": 0,
+        "endAddress": 255
+      },
+      "calibration": {
+        "startAddress": 256,
+        "endAddress": 511
+      }
+    },
+    "protect": [
+      {
+        "startAddress": 256,
+        "endAddress": 271,
+        "reason": "Factory calibration block"
+      }
+    ]
+  },
+  "readMemory": [
+    {
+      "description": "Hello and read firmware version from the reply payload",
+      "send": ["0x14", "0x05", "0x04", "0x00", "$session"],
+      "expect": { "prefix": ["0x15", "0x05"] },
+      "extract": {
+        "firmwareVersion": { "offset": 4, "length": 16, "type": "ascii", "trim": "nul" }
+      },
+      "failWhen": [
+        {
+          "prefix": ["0x18", "0x05"],
+          "message": "The radio is in firmware update mode. Turn it off and on normally, then try again."
+        }
+      ],
+      "retry": { "attempts": 5, "delayMs": 200, "on": ["timeout"] },
+      "timeout": 1000
+    },
+    {
+      "description": "Read EEPROM in chunks over defined segments",
+      "read": {
+        "segments": ["settings", "calibration"],
+        "send": ["0x1B", "0x05", "0x08", "0x00", "$address", "$length", "0x00", "$session"],
+        "expect": ["0x1C", "0x05", "$length:u16le+4", "$address", "$length", "0x00", "$data"],
+        "retry": { "attempts": 3, "on": ["mismatch", "timeout"] },
+        "timeout": 1000
+      }
+    }
+  ],
+  "writeMemory": [
+    {
+      "description": "Hello and read firmware version before writing",
+      "send": ["0x14", "0x05", "0x04", "0x00", "$session"],
+      "expect": { "prefix": ["0x15", "0x05"] },
+      "extract": {
+        "firmwareVersion": { "offset": 4, "length": 16, "type": "ascii", "trim": "nul" }
+      },
+      "failWhen": [
+        {
+          "prefix": ["0x18", "0x05"],
+          "message": "The radio is in firmware update mode. Turn it off and on normally, then try again."
+        }
+      ],
+      "retry": { "attempts": 5, "delayMs": 200, "on": ["timeout"] },
+      "timeout": 1000
+    },
+    {
+      "description": "Write EEPROM in chunks (settings only; calibration is protected)",
+      "write": {
+        "segments": ["settings"],
+        "send": ["0x1D", "0x05", "0x08", "0x00", "$address", "$length", "0x00", "$data", "$session"],
+        "expect": { "prefix": ["0x1E", "0x05"] },
+        "retry": { "attempts": 3, "on": ["mismatch", "timeout"] },
+        "timeout": 1000
+      }
+    }
+  ]
+}
