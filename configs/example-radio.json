@@ -15,7 +15,7 @@
     "name": "TODO Example Radio",
     "manufacturer": "TODO"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minApiVersion": "18.0.1",
   "description": "TODO: replace this placeholder with the radio this module programs. One file is one radio. Two marketing names that share this file are one catalog entry.",
   "capabilities": {
