@@ -60,7 +60,7 @@ Use the full beta version in both commands. For `quansheng-uvk5` at `1.0.0-beta.
 
 **Graduation** is a normal GitHub release at the same `major.minor.patch` (no version bump in git). When stable `catalog.json` lists a newer version than the beta entry, the sync removes the beta row.
 
-A read-only driver sets `capabilities.memoryWrite` to `false` and may omit `writeMemory`. A firmware-specific driver uses `id.firmware` and the firmware gate in the config. The beta channel only means the build is less tested; it does not imply read-only or a particular firmware.
+A firmware-specific driver must set `firmware`, say which firmware versions you tested on in pull requests and hardware test reports, and use `id.family` only to group catalog entries for one hardware line (not to encode firmware in the model id). A read-only driver sets `capabilities.memoryWrite` to `false` and may omit `writeMemory`. The beta channel only means the build is less tested; it does not imply read-only or a particular firmware.
 
 ## Developer Certificate of Origin, version 1.1
 

@@ -12,46 +12,67 @@ const rootDirectory = join(dirname(fileURLToPath(import.meta.url)), '..');
 const validator = new SchemaValidator();
 const failures = [];
 
-const configDirectory = join(rootDirectory, 'configs');
-const configFiles = readdirSync(configDirectory)
-  .filter((entry) => entry.endsWith('.json'))
-  .sort();
+const configDirectories = [
+  { directory: join(rootDirectory, 'configs'), label: 'configs' },
+  { directory: join(rootDirectory, 'examples'), label: 'examples' },
+];
 
-if (configFiles.length === 0) {
-  console.error('configs/ has no JSON files');
-  process.exit(1);
-}
+let validatedCount = 0;
 
-for (const fileName of configFiles) {
-  const relativeConfig = `configs/${fileName}`;
-  const config = JSON.parse(readFileSync(join(rootDirectory, relativeConfig), 'utf8'));
-  const protocol = validator.validateRadioProtocol(config);
-
-  if (!protocol.valid) {
-    failures.push(`${relativeConfig}: ${formatErrors(protocol)}`);
-  }
-
-  const memoryMapRef = config?.memoryMap?.$ref;
-
-  if (typeof memoryMapRef !== 'string' || memoryMapRef.length === 0) {
-    failures.push(`${relativeConfig}: memoryMap.$ref is required for a memoryMap module`);
-    continue;
-  }
-
-  const memoryMapPath = join(configDirectory, memoryMapRef);
-  let memoryMap;
+for (const { directory, label } of configDirectories) {
+  let configFiles;
 
   try {
-    memoryMap = JSON.parse(readFileSync(memoryMapPath, 'utf8'));
+    configFiles = readdirSync(directory)
+      .filter((entry) => entry.endsWith('.json'))
+      .sort();
   } catch (error) {
-    failures.push(`${relativeConfig}: cannot read memory map ${memoryMapRef}: ${error instanceof Error ? error.message : String(error)}`);
-    continue;
+    if (label === 'examples') {
+      continue;
+    }
+
+    console.error(`${label}/ is missing: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
   }
 
-  const mapResult = validator.validateMemoryMap(memoryMap);
+  if (label === 'configs' && configFiles.length === 0) {
+    console.error('configs/ has no JSON files');
+    process.exit(1);
+  }
 
-  if (!mapResult.valid) {
-    failures.push(`${memoryMapRef}: ${formatErrors(mapResult)}`);
+  for (const fileName of configFiles) {
+    const relativeConfig = `${label}/${fileName}`;
+    const config = JSON.parse(readFileSync(join(rootDirectory, relativeConfig), 'utf8'));
+    const protocol = validator.validateRadioProtocol(config);
+
+    if (!protocol.valid) {
+      failures.push(`${relativeConfig}: ${formatErrors(protocol)}`);
+    }
+
+    const memoryMapRef = config?.memoryMap?.$ref;
+
+    if (typeof memoryMapRef !== 'string' || memoryMapRef.length === 0) {
+      failures.push(`${relativeConfig}: memoryMap.$ref is required for a memoryMap module`);
+      continue;
+    }
+
+    const memoryMapPath = join(directory, memoryMapRef);
+    let memoryMap;
+
+    try {
+      memoryMap = JSON.parse(readFileSync(memoryMapPath, 'utf8'));
+    } catch (error) {
+      failures.push(`${relativeConfig}: cannot read memory map ${memoryMapRef}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+
+    const mapResult = validator.validateMemoryMap(memoryMap);
+
+    if (!mapResult.valid) {
+      failures.push(`${memoryMapRef}: ${formatErrors(mapResult)}`);
+    }
+
+    validatedCount += 1;
   }
 }
 
@@ -60,7 +81,7 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`validated ${configFiles.length} radio config(s)`);
+console.log(`validated ${validatedCount} radio config(s)`);
 
 /**
  * @param {{ errors?: unknown }} result
